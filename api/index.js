@@ -6,6 +6,7 @@ const WIDTH = 846 // GitHub's README column on desktop
 const HEIGHT = 231
 const IMAGE_WIDTH = 3696 // the 3584x224 GIF scaled to HEIGHT
 const SKY = '#5c94fc' // the GIF's sky, to cover its built-in "MARIO 000000" score
+const STAR_OWNERS = ['inlife', 'zpl-c'] // stars add up across these accounts' public repos
 
 // Live numbers for the HUD, or null when GitHub doesn't answer in time.
 async function stats() {
@@ -15,15 +16,15 @@ async function stats() {
         return res
     }
     try {
-        const [user, repos, page] = await Promise.all([
+        const [user, page, ...repoLists] = await Promise.all([
             get('https://api.github.com/users/inlife').then((r) => r.json()),
-            get('https://api.github.com/users/inlife/repos?type=owner&per_page=100').then((r) => r.json()),
             get('https://github.com/users/inlife/contributions').then((r) => r.text()),
+            ...STAR_OWNERS.map((owner) => get(`https://api.github.com/users/${owner}/repos?per_page=100`).then((r) => r.json())),
         ])
         const contributions = page.match(/([\d,]+)\s+contributions?\s+in the last year/)
         if (!contributions) throw new Error('no contribution count on the contributions page')
         return {
-            stars: repos.filter((repo) => !repo.fork).reduce((sum, repo) => sum + repo.stargazers_count, 0),
+            stars: repoLists.flat().filter((repo) => !repo.fork).reduce((sum, repo) => sum + repo.stargazers_count, 0),
             followers: user.followers,
             contributions: Number(contributions[1].replace(/,/g, '')),
         }
